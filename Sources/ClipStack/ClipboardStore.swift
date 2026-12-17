@@ -46,6 +46,8 @@ final class ClipboardStore: ObservableObject {
 
     private let maxItems = 200
     private let maxImageBytes = 8 * 1024 * 1024
+    /// 고정하지 않은 그림을 모두 합친 크기 한도. 큰 스크린숏 200장이 메모리와 기록 파일에 1GB 넘게 쌓이지 않게.
+    private let maxUnpinnedImageBytes = 200 * 1024 * 1024
     /// Longer copies (about 1 MB of text) are left out to keep the list and the history file fast.
     private let maxTextLength = 1_000_000
     private let pasteboard = NSPasteboard.general
@@ -175,10 +177,15 @@ final class ClipboardStore: ObservableObject {
 
     private func trim() {
         var unpinned = 0
+        var imageBytes = 0
         items.removeAll { item in
             guard !item.pinned else { return false }
             unpinned += 1
-            if unpinned > maxItems {
+            imageBytes += item.imageData?.count ?? 0
+            // 새것부터 세므로, 한도를 넘는 것은 가장 오래된 쪽이다 (방금 넣은 그림 하나는 늘 남는다)
+            let overImageBudget = item.imageData != nil && unpinned > 1 && imageBytes > maxUnpinnedImageBytes
+            if overImageBudget { imageBytes -= item.imageData?.count ?? 0 }
+            if unpinned > maxItems || overImageBudget {
                 thumbnails[item.id] = nil
                 selection.removeAll { $0 == item.id }
                 return true

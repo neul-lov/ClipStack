@@ -98,10 +98,13 @@ final class ReturnPaster {
         if let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
            Self.excludedApps.contains(bundleID) { return false }
         let systemWide = AXUIElementCreateSystemWide()
+        // 앞 앱이 멈춰 있으면 접근성 질문이 기본 6초까지 기다려 단축키가 얼어붙는다. 짧게 묻고 넘어간다.
+        AXUIElementSetMessagingTimeout(systemWide, 0.2)
         var focused: CFTypeRef?
         guard AXUIElementCopyAttributeValue(systemWide, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
               let focused, CFGetTypeID(focused) == AXUIElementGetTypeID() else { return false }
         let element = focused as! AXUIElement
+        AXUIElementSetMessagingTimeout(element, 0.2)
 
         let role = stringAttribute(element, kAXRoleAttribute)
         let subrole = stringAttribute(element, kAXSubroleAttribute)
